@@ -3,6 +3,7 @@
 /results/
 /test/
 /data_mni/
+/data_haxby/
 .vscode/
 .ipynb_checkpoints/
 __pycache__/
