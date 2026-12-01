@@ -2,6 +2,7 @@
 /data/
 /results/
 /test/
+/data_mni/
 .vscode/
 .ipynb_checkpoints/
 __pycache__/
