@@ -7,6 +7,13 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.svm import LinearSVC
 from sklearn.feature_selection import SelectKBest, f_classif
 
+# Haxby: Hinweise neuer scikit-learn-Versionen zu 'penalty' und 'n_jobs' ausblenden (Ergebnis unveraendert)
+import warnings
+warnings.filterwarnings('ignore', message='.*penalty.*')
+warnings.filterwarnings('ignore', message='.*n_jobs.*')
+from sklearn.exceptions import ConvergenceWarning
+warnings.filterwarnings('ignore', category=ConvergenceWarning)  # Haxby: Hinweis bei extremen C-Werten (bis 1e10) ausblenden
+
 
 def Flatten(array):
     new_array = []
@@ -38,6 +45,7 @@ def prepare_dataset(dataset_path, label_list):
 
 
 def train_plr(dataset_path, label_list, k=500):
+    # Haxby: Parameter multi_class='auto' entfernt (in neuen scikit-learn-Versionen entfernt; bei 2 Klassen ohne Wirkung)
     train_data, valid_data, test_data, train_label, valid_label, test_label = prepare_dataset(dataset_path, label_list)
 
     selector = SelectKBest(score_func=f_classif, k=k)
@@ -50,7 +58,7 @@ def train_plr(dataset_path, label_list, k=500):
     for c in np.logspace(-10,10):
         model = LogisticRegression(penalty='l2', dual=False, tol=0.0001, C=c, fit_intercept=True,
                 intercept_scaling=1, class_weight=None, random_state=1234,
-                solver='lbfgs', max_iter=max_iter, multi_class='auto', verbose=0,
+                solver='lbfgs', max_iter=max_iter, verbose=0,
                 warm_start=False, n_jobs=-1, l1_ratio=None).fit(train_data, train_label)
         if model.score(valid_data, valid_label) > best_score:
             best_c = c
@@ -58,7 +66,7 @@ def train_plr(dataset_path, label_list, k=500):
 
     best_model = LogisticRegression(penalty='l2', dual=False, tol=0.0001, C=best_c, fit_intercept=True,
                 intercept_scaling=1, class_weight=None, random_state=1234,
-                solver='lbfgs', max_iter=max_iter, multi_class='auto', verbose=0,
+                solver='lbfgs', max_iter=max_iter, verbose=0,
                 warm_start=False, n_jobs=-1, l1_ratio=None).fit(train_data, train_label)
 
     return best_model.score(test_data, test_label)

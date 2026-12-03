@@ -2,40 +2,32 @@ import glob
 import os
 import pickle
 import numpy as np
+import pandas as pd
 from sklearn.model_selection import KFold, train_test_split, StratifiedKFold, StratifiedShuffleSplit
+import matplotlib
+matplotlib.use('Agg')  # Grafiken nur speichern, kein Fenster
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 from configparser import ConfigParser
 
 
 def make_datapath_list(dir_path, labels_dict):
-    target_path = os.path.join(dir_path + '*.npy')
-    
-    path_list = []
-    labels = []
-    for path in glob.glob(target_path):
-        path_list.append(path)
-        for k,v in labels_dict.items():
-            if k in path:
-                if v < 20:
-                    labels.append(0)
-                else:
-                    labels.append(1)
-                break
-    path_list = np.array(path_list)
+    # Haxby: Dateiliste, Labels und Sessions aus der Tabelle von prepare_haxby.py lesen
+    # (statt glob und fester Index-Rechnung fuer das Originaldesign mit 5 x 6 x 40 Trials)
+    tabelle = pd.read_csv(os.path.join(dir_path, 'beispiele.csv'))
+    tabelle = tabelle.sort_values(['proband', 'run', 'kategorie', 'fenster']).reset_index(drop=True)
+
+    path_list = np.array([os.path.join(dir_path, d) for d in tabelle['datei']])
+    labels = np.array([labels_dict[k] for k in tabelle['kategorie']])
     oh_labels = np.eye(2)[labels]
-    
-    index = []
-    for i in range(5):
-        for j in range(6):
-            index.extend([i*240+j+6*k for k in range(40)])
-    
-    N = len(path_list)
-    if N != len(oh_labels):
+    sessions = (tabelle['proband'].astype(str) + '_' + tabelle['run'].astype(str)).to_numpy()
+    subjects = tabelle['proband'].to_numpy()
+
+    if len(path_list) != len(oh_labels):
         print('Error!')
         raise ValueError
 
-    return path_list[index], oh_labels[index], np.array(labels)
+    return path_list, oh_labels, labels, sessions, subjects
 
 def LeaveOneSubjectOut(path_list, labels, fold = 5):
     kf = KFold(n_splits=fold, shuffle=False, random_state=None)
@@ -53,15 +45,16 @@ def LeaveOneSubjectOut(path_list, labels, fold = 5):
     
     return train_index, valid_index, test_index
 
-def SessionShuffleSplit(path_list, labels, fold = 5):
+def SessionShuffleSplit(path_list, labels, sessions, fold = 5):
+    # Haxby: 6 Probanden x 12 Runs (Proband 5: 11 Runs) = 71 Sessions statt 6*5 = 30
+    # Logik wie im Original: Sessions zufaellig in 5 Gruppen, Test = Gruppe i, Validierung = Gruppe i+1
     skf = KFold(n_splits = fold, shuffle=True, random_state = 1234)
-    sessions = [i for i in range(6*5)]
+    unique_sessions = np.array(sorted(set(sessions)))
     test_index = []
-    for _, test in skf.split(sessions):
-        temp_test = []
-        for i in test:
-            temp_test.extend([i*40+j for j in range(40)])
-        test_index.append(temp_test)
+    for _, test in skf.split(unique_sessions):
+        test_sessions = set(unique_sessions[test])
+        temp_test = [i for i, ses in enumerate(sessions) if ses in test_sessions]
+        test_index.append(np.array(temp_test))
         
     train_index, valid_index = [], []
     for i in range(fold):
@@ -143,7 +136,7 @@ def LeaveOneSubjectOut_SampleShuffleSplit(path_list, labels, fold = 5):
     
     return train_index, valid_index, test_index
 
-def plot_contrast(contrast, split):
+def plot_contrast(contrast, split, subjects=None, results_path='./results'):
     f,ax = plt.subplots(1,1,figsize=(25,6), dpi=300)
     cmap = LinearSegmentedColormap.from_list('mycmap', [(0, 'seagreen'), (0.5, 'skyblue'), (1, 'sandybrown')])
     im = ax.imshow(np.array(contrast), aspect='auto', cmap=cmap)
@@ -160,16 +153,19 @@ def plot_contrast(contrast, split):
         ax.set_title('Leave-One-Subject-Out CV (Sample Shuffle Split Tuning)', fontsize=25)
     ax.set_xlabel('sample (trials)', fontsize=25)
     ax.set_ylabel('fold', fontsize=25)
-    ax.set_xticks([119,239,359,479,599,719,839,959,1079], minor=False)
+    # Haxby: Achsenbeschriftung aus den Probanden-Nummern (statt fest 5 x 240 Trials)
+    grenzen = [i for i in range(1, len(subjects)) if subjects[i] != subjects[i-1]] + [len(subjects)]
+    starts = [0] + grenzen[:-1]
+    ax.set_xticks([(a + b) / 2 for a, b in zip(starts, grenzen)], minor=False)
     ax.set_yticks([0,1,2,3,4], minor=False)
-    ax.set_xticklabels(['subject1','','subject2','','subject3','','subject4','','subject5'], fontsize=20)
+    ax.set_xticklabels(['subject{}'.format(subjects[a]) for a in starts], fontsize=20)
     ax.set_yticklabels(['1','2','3','4','5'], fontsize=20)
     plt.grid(False)
-    plt.savefig('./results/{}.png'.format(split), bbox_inches="tight")
-    plt.show()
+    plt.savefig(os.path.join(results_path, '{}.png'.format(split)), bbox_inches="tight")
+    plt.close()
 
-def make_split(dir_path, labels_dict, split, fold = 5):
-    path_list, oh_labels, labels = make_datapath_list(dir_path, labels_dict)
+def make_split(dir_path, labels_dict, split, fold = 5, results_path='./results'):
+    path_list, oh_labels, labels, sessions, subjects = make_datapath_list(dir_path, labels_dict)
     
     train_list, valid_list, test_list = [], [], []
     train_labels, valid_labels, test_labels = [], [], []
@@ -178,13 +174,10 @@ def make_split(dir_path, labels_dict, split, fold = 5):
     if split == 'SampleShuffleSplit':
         train_index, valid_index, test_index = SampleShuffleSplit(path_list, labels)
     elif split == 'SessionShuffleSplit':
-        train_index, valid_index, test_index = SessionShuffleSplit(path_list, labels)
-    elif split == 'LeaveOneSubjectOut':
-        train_index, valid_index, test_index = LeaveOneSubjectOut(path_list, labels)
-    elif split == 'LeaveOneSubjectOut_SessionShuffleSplit':
-        train_index, valid_index, test_index = LeaveOneSubjectOut_SessionShuffleSplit(path_list, labels)
-    elif split == 'LeaveOneSubjectOut_SampleShuffleSplit':
-        train_index, valid_index, test_index = LeaveOneSubjectOut_SampleShuffleSplit(path_list, labels)
+        train_index, valid_index, test_index = SessionShuffleSplit(path_list, labels, sessions)
+    elif split.startswith('LeaveOneSubjectOut'):
+        # Haxby: diese Splits sind im Original fest auf 5 Probanden eingestellt und werden nicht verwendet
+        raise NotImplementedError('LeaveOneSubjectOut ist fuer Haxby nicht angepasst')
     else:
         raise ValueError
 
@@ -197,7 +190,7 @@ def make_split(dir_path, labels_dict, split, fold = 5):
         test_labels.append(oh_labels[test].tolist())
         contrast[i,valid], contrast[i,test] = 1, 2
         
-    plot_contrast(contrast,split)
+    plot_contrast(contrast, split, subjects, results_path)
     return [train_list, valid_list, test_list], [train_labels, valid_labels, test_labels]
 
 def make_figure():

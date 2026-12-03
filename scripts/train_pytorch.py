@@ -1,7 +1,7 @@
 import os
 import sys
 import datetime
-from tqdm.notebook import tqdm
+from tqdm import tqdm  # Haxby: normales tqdm statt tqdm.notebook
 import numpy as np
 import scipy.io
 import matplotlib.pyplot as plt
@@ -12,7 +12,7 @@ from dataset import mt_Dataset
 
 import torch
 from torch import nn
-from torch.functional import F
+import torch.nn.functional as F  # Haxby: statt from torch.functional import F
 from torch.utils.data import DataLoader
 from torch.optim import Adam 
 from torch.optim.lr_scheduler import ExponentialLR

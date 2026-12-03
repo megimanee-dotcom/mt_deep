@@ -6,7 +6,8 @@ import numpy as np
 import pandas as pd
 import pickle
 import argparse
-from tqdm.notebook import tqdm
+import os
+from tqdm import tqdm  # Haxby: normales tqdm statt tqdm.notebook (Start im Terminal)
 from configparser import ConfigParser
 
 
@@ -18,52 +19,56 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('split_method', help='splitting method (SampleShuffleSplit, SessionShuffleSplit, LeaveOneSubjectOut)', type=str)
     parser.add_argument('train_method', help='training method (PLR, SVM, )', type=str)
+    # Haxby: dritte Angabe = Aufgabe (face_house oder shoe_chair); Daten und Ergebnisse je Aufgabe getrennt
+    parser.add_argument('task', help='Aufgabe (face_house, shoe_chair)', type=str)
     args = parser.parse_args()
     print(args)
 
-    config_ini = ConfigParser()
-    config_ini.read('config.ini', encoding='utf-8')
-    dir_path = config_ini.get('PATH','dir_path')
-    with open('./data/labels_dict.pickle', 'rb') as f: labels_dict = pickle.load(f)
+    dir_path = './data_haxby/{}/'.format(args.task)
+    results_path = './results/{}/'.format(args.task)
+    os.makedirs(results_path, exist_ok=True)
+    with open(os.path.join(dir_path, 'labels_dict.pickle'), 'rb') as f: labels_dict = pickle.load(f)
     print(labels_dict,'\n')
 
-    dataset_path, label_list = make_split(dir_path, labels_dict, args.split_method)
+    dataset_path, label_list = make_split(dir_path, labels_dict, args.split_method, results_path=results_path)
     for i in range(5):
         print('train:',len(dataset_path[0][i]),'valid:',len(dataset_path[1][i]),'test:',len(dataset_path[2][i]))
     label_check(dataset_path, label_list)
 
-    df_result = pd.DataFrame(columns=['split_method','train_method','fold','accuracy'])
+    columns = ['split_method','train_method','fold','accuracy']
+    rows = []  # Haxby: Liste statt df.append (in pandas 2 entfernt)
     if args.train_method == 'PLR':
         for cv in tqdm(range(5)):
             temp_accuracy = train_plr([path[cv] for path in dataset_path],
                                         [label[cv] for label in label_list])
-            tmp_se = pd.Series( [args.split_method, args.train_method, cv, temp_accuracy], index=df_result.columns, name=cv)
-            df_result = df_result.append(tmp_se)
+            tmp_se = pd.Series( [args.split_method, args.train_method, cv, temp_accuracy], index=columns, name=cv)
+            rows.append(tmp_se)
     elif args.train_method == 'SVM':
         for cv in tqdm(range(5)):
             temp_accuracy = train_svm([path[cv] for path in dataset_path],
                                         [label[cv] for label in label_list])
-            tmp_se = pd.Series( [args.split_method, args.train_method, cv, temp_accuracy], index=df_result.columns, name=cv)
-            df_result = df_result.append(tmp_se)
+            tmp_se = pd.Series( [args.split_method, args.train_method, cv, temp_accuracy], index=columns, name=cv)
+            rows.append(tmp_se)
     elif args.train_method == 'M2DCNN':
         for cv in tqdm(range(5)):
             temp_accuracy = train_m2dcnn([path[cv] for path in dataset_path],
                                         [label[cv] for label in label_list],
-                                        condition='M2DCNN_{}_cv{}'.format(args.split_method,cv))
-            tmp_se = pd.Series( [args.split_method, args.train_method, cv, temp_accuracy], index=df_result.columns, name=cv)
-            df_result = df_result.append(tmp_se)
+                                        condition='{}/M2DCNN_{}_cv{}'.format(args.task,args.split_method,cv))
+            tmp_se = pd.Series( [args.split_method, args.train_method, cv, temp_accuracy], index=columns, name=cv)
+            rows.append(tmp_se)
     elif args.train_method == '3DCNN':
         for cv in tqdm(range(5)):
             temp_accuracy = train_3dcnn([path[cv] for path in dataset_path],
                                         [label[cv] for label in label_list],
-                                        condition='3DCNN_{}_cv{}'.format(args.split_method,cv))
-            tmp_se = pd.Series( [args.split_method, args.train_method, cv, temp_accuracy], index=df_result.columns, name=cv)
-            df_result = df_result.append(tmp_se)
+                                        condition='{}/3DCNN_{}_cv{}'.format(args.task,args.split_method,cv))
+            tmp_se = pd.Series( [args.split_method, args.train_method, cv, temp_accuracy], index=columns, name=cv)
+            rows.append(tmp_se)
     else:
         raise ValueError
 
+    df_result = pd.DataFrame(rows, columns=columns)
     print(df_result.head(5))
-    df_result.to_csv('./results/result_{}_{}.csv'.format(args.split_method, args.train_method), index=False)
+    df_result.to_csv(os.path.join(results_path, 'result_{}_{}.csv'.format(args.split_method, args.train_method)), index=False)
     
 
 if __name__ == "__main__":

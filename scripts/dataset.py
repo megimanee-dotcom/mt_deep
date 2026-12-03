@@ -18,10 +18,13 @@ class mt_Dataset(Dataset):
     
     def normalize_data(self, data):
         # Data auguentaion
+        # Haxby: Jede Datei enthaelt schon genau die 4 richtigen Volumen (verschoben um
+        # die Verzoegerung der Hirnantwort) und das ganze Gehirn im MNI-Raum (48 x 61 x 52).
+        # Deshalb kein Zeitfenster 4:8 und kein Zuschnitt 2:-4 wie im Original.
         if self.boxcar:
-            data = data[:, :, 2:-4, 4:8]
+            data = data
         else:
-            data = np.mean(data[:, :, 2:-4, 4:8],axis=3)
+            data = np.mean(data,axis=3)
         
         data = scipy.stats.zscore(data, axis=None)
         data[~ np.isfinite(data)] = 0
