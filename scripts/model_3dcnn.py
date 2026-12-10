@@ -66,7 +66,8 @@ class CNN3D(nn.Module):
         self.layer_3 = self._make_layer(block, 64, 64, 2, pooling=True)
         self.layer_4 = self._make_layer(block, 64, 128, 2, pooling=True)
         
-        self.post_conv = nn.Conv3d(128, 64, kernel_size=(4, 4, 2), stride=(1, 1, 1))
+        # Haxby: Eingabe 48x61x52 statt 53x63x17 -> am Ende 3x4x4 statt 4x4x2
+        self.post_conv = nn.Conv3d(128, 64, kernel_size=(3, 4, 4), stride=(1, 1, 1))
         
         self.classifier = nn.Sequential(
             nn.Linear(64, 64),

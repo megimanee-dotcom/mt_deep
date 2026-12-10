@@ -4,6 +4,8 @@ import datetime
 from tqdm import tqdm  # Haxby: normales tqdm statt tqdm.notebook
 import numpy as np
 import scipy.io
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 from model_m2dcnn import M2DCNN
@@ -69,7 +71,7 @@ def train_model_m2dcnn(model, dataloaders_dict, criterion, optimizer, scheduler,
                 #print('{} : Minibatch {}/{} finished (Minibatch Loss: {:.4f})'.format(datetime.datetime.now(),min(batch_size*iteration,length),length, batch_loss/batch_size))
         
             epoch_loss = epoch_loss / length
-            epoch_acc = epoch_corrects.double() /length
+            epoch_acc = (epoch_corrects.double() /length).item()
             if phase == 'train':
                 train_acc.append([epoch_acc,epoch_loss])
             else:
@@ -110,7 +112,7 @@ def plot_results(train_acc, valid_acc, test_acc, path):
     ax.set_ylim(0,1)
     ax.set_title('test: {}'.format(test_acc))
     plt.savefig(path)
-    plt.show()
+    plt.close()
 
 def plot_loss_accuracy(train_accuracy, valid_accuracy, test_accuracy, condition):
     trac,trls,vrac,vrls = [], [], [], []
@@ -143,7 +145,7 @@ def train_m2dcnn(dataset_path, label_list, condition, batch_size = 128, num_epoc
     test_dataloader = DataLoader(test_dataset, batch_size = batch_size, shuffle = False)
     dataloaders_dict = {"train": train_dataloader, "valid": valid_dataloader, "test": test_dataloader}
 
-    model = M2DCNN(numClass=2, numFeatues=6528, DIMX=53, DIMY=63, DIMZ=17)
+    model = M2DCNN(numClass=2, numFeatues=12256, DIMX=48, DIMY=61, DIMZ=52)
 
     criterion = nn.CrossEntropyLoss()
     optimizer = Adam(params=model.parameters(),lr=0.001,betas=(0.9, 0.999))
@@ -188,13 +190,13 @@ def train_3dcnn(dataset_path, label_list, condition, batch_size = 128, num_epoch
                                                         optimizer, scheduler, num_epochs = num_epochs)
     model, test_accuracy = test_model(model, dataloaders_dict)
 
-    plot_loss_accuracy(train_accuracy, valid_accuracy, test_accuracy, condition)
+    plot_loss_accuracy(train_accuracy, valid_accuracy, test_accuracy.item(), condition)
     torch.save(model.state_dict(), './results/{}_weights.pth'.format(condition))
     scipy.io.savemat('./results/{}_results.pth'.format(condition),
             {
                 'train_accuracy':train_accuracy,
                 'valid_accuracy':valid_accuracy,
-                'test_accuracy':test_accuracy,
+                'test_accuracy':test_accuracy.item(),
             }
         )
     

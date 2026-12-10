@@ -7,9 +7,12 @@ class mt_Dataset(Dataset):
         self.boxcar = boxcar
         self.file_list = file_list
         self.label_list = label_list
+        self.cache = {}  # Haxby: jedes Beispiel nur einmal laden (nur schneller)
 
     def __getitem__(self, index):
-        img = self.normalize_data(np.load(self.file_list[index]))
+        if index not in self.cache:
+            self.cache[index] = self.normalize_data(np.load(self.file_list[index]))
+        img = self.cache[index]
         target = np.argmax(self.label_list[index])
         return img, target
     
