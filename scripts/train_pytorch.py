@@ -155,13 +155,13 @@ def train_m2dcnn(dataset_path, label_list, condition, batch_size = 128, num_epoc
                                                         optimizer, scheduler, num_epochs = num_epochs)
     model, test_accuracy = test_model(model, dataloaders_dict)
 
-    plot_loss_accuracy(train_accuracy, valid_accuracy, test_accuracy, condition)
+    plot_loss_accuracy(train_accuracy, valid_accuracy, test_accuracy.item(), condition)
     torch.save(model.state_dict(), './results/{}_weights.pth'.format(condition))
     scipy.io.savemat('./results/{}_results.pth'.format(condition),
             {
                 'train_accuracy':train_accuracy,
                 'valid_accuracy':valid_accuracy,
-                'test_accuracy':test_accuracy,
+                'test_accuracy':test_accuracy.item(),
             }
         )
     
