@@ -21,6 +21,9 @@ def main():
     parser.add_argument('train_method', help='training method (PLR, SVM, )', type=str)
     # Haxby: dritte Angabe = Aufgabe (face_house oder shoe_chair); Daten und Ergebnisse je Aufgabe getrennt
     parser.add_argument('task', help='Aufgabe (face_house, shoe_chair)', type=str)
+    # Haxby: optional nur einen Durchgang (0-4) rechnen, damit lange 3DCNN-Laeufe einzeln gesichert werden koennen.
+    # Ergebnis ist identisch, weil der Zufallsstartwert in jedem Durchgang neu gesetzt wird (seed_everything).
+    parser.add_argument('--fold', help='nur diesen Durchgang rechnen (0-4)', type=int, default=None)
     args = parser.parse_args()
     print(args)
 
@@ -36,28 +39,29 @@ def main():
     label_check(dataset_path, label_list)
 
     columns = ['split_method','train_method','fold','accuracy']
+    folds = range(5) if args.fold is None else [args.fold]  # Haxby: siehe --fold
     rows = []  # Haxby: Liste statt df.append (in pandas 2 entfernt)
     if args.train_method == 'PLR':
-        for cv in tqdm(range(5)):
+        for cv in tqdm(folds):
             temp_accuracy = train_plr([path[cv] for path in dataset_path],
                                         [label[cv] for label in label_list])
             tmp_se = pd.Series( [args.split_method, args.train_method, cv, temp_accuracy], index=columns, name=cv)
             rows.append(tmp_se)
     elif args.train_method == 'SVM':
-        for cv in tqdm(range(5)):
+        for cv in tqdm(folds):
             temp_accuracy = train_svm([path[cv] for path in dataset_path],
                                         [label[cv] for label in label_list])
             tmp_se = pd.Series( [args.split_method, args.train_method, cv, temp_accuracy], index=columns, name=cv)
             rows.append(tmp_se)
     elif args.train_method == 'M2DCNN':
-        for cv in tqdm(range(5)):
+        for cv in tqdm(folds):
             temp_accuracy = train_m2dcnn([path[cv] for path in dataset_path],
                                         [label[cv] for label in label_list],
                                         condition='{}/M2DCNN_{}_cv{}'.format(args.task,args.split_method,cv))
             tmp_se = pd.Series( [args.split_method, args.train_method, cv, temp_accuracy], index=columns, name=cv)
             rows.append(tmp_se)
     elif args.train_method == '3DCNN':
-        for cv in tqdm(range(5)):
+        for cv in tqdm(folds):
             temp_accuracy = train_3dcnn([path[cv] for path in dataset_path],
                                         [label[cv] for label in label_list],
                                         condition='{}/3DCNN_{}_cv{}'.format(args.task,args.split_method,cv))
@@ -68,7 +72,8 @@ def main():
 
     df_result = pd.DataFrame(rows, columns=columns)
     print(df_result.head(5))
-    df_result.to_csv(os.path.join(results_path, 'result_{}_{}.csv'.format(args.split_method, args.train_method)), index=False)
+    suffix = '' if args.fold is None else '_fold{}'.format(args.fold)  # Haxby: eigene Datei je Durchgang
+    df_result.to_csv(os.path.join(results_path, 'result_{}_{}{}.csv'.format(args.split_method, args.train_method, suffix)), index=False)
     
 
 if __name__ == "__main__":
