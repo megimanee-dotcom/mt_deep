@@ -42,3 +42,11 @@ Kontrollbilder aller Probanden geprüft (01.12.2026).
 
 ### `scripts/prepare_haxby.py`
 Schneidet pro Aufgabe aus jedem
+
+## Auswertung (Phase E)
+- permutation.py: Pfade wie train.py (Aufgabe als Argument), pd.concat statt df.append,
+  Zwischenspeichern alle paar Wiederholungen. Permutationslogik unveraendert (100 Wiederholungen, PLR).
+- aggregate.py: Ergebnisse je Aufgabe laden, nur SessionShuffleSplit. Teil 1 wie im Paper
+  (Wilcoxon-Rangsummentest gegen Permutation, Schwelle p < 0.005). Neu: Teil 2, Vergleich
+  CNN gegen SVM/PLR mit korrigiertem gepaarten t-Test (Nadeau & Bengio 2003), Holm-Korrektur.
+- visualize.py: eine Abbildung fuer beide Aufgaben, Boxplot und Balkendiagramm wie Abb. 3 im Paper.
